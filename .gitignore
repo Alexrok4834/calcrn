@@ -1,0 +1,37 @@
+# Build and editor output
+**/bin/
+**/obj/
+.vs/
+.vscode/
+.idea/
+TestResults/
+artifacts/
+publish/
+*.user
+*.suo
+*.log
+*.tmp
+.env
+.env.*
+# Local-only project materials
+AGENTS.md
+AGENTS.override.md
+.codex/
+.agents/
+.local/
+PLANS.md
+PLAN.md
+PROMPTS.md
+AUDIT*.md
+reports/
+audits/
+prompts/
+handoff/
+*.pdf
+*.zip
+
+# User calculations and exports (not product artifacts)
+*.calcrn.json
+last-calculation.json
+*.xlsx
+*.xps

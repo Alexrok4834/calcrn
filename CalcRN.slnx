@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CalcRN.App/CalcRN.App.csproj" />
+    <Project Path="src/CalcRN.Core/CalcRN.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CalcRN.Tests/CalcRN.Tests.csproj" />
+  </Folder>
+</Solution>
