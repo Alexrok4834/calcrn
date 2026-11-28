@@ -63,6 +63,14 @@ public class WorkloadCalculatorTests
     }
 
     [TestMethod]
+    public void UnconfirmedSearchPreventsAnEmptyTotal()
+    {
+        var result = WorkloadCalculator.Calculate([new(null, "", HasUnconfirmedSelection: true)], Rates);
+        Assert.IsNull(result.TotalMinutes);
+        Assert.AreEqual(WorkloadError.MissingItem, result.Entries[0].Error);
+    }
+
+    [TestMethod]
     public void TotalOverflowDoesNotInvalidateIndividualRows()
     {
         var result = WorkloadCalculator.Calculate(

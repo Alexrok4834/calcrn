@@ -25,7 +25,7 @@ public readonly record struct MinuteRange
     }
 }
 
-public sealed record WorkEntry(string? ItemId, string? QuantityText);
+public sealed record WorkEntry(string? ItemId, string? QuantityText, bool HasUnconfirmedSelection = false);
 
 public enum WorkloadError
 {
@@ -71,6 +71,7 @@ public static class WorkloadCalculator
 
     private static EntryResult Evaluate(WorkEntry entry, IReadOnlyDictionary<string, MinuteRange> rates)
     {
+        if (entry.HasUnconfirmedSelection) return new(null, WorkloadError.MissingItem);
         var quantityText = entry.QuantityText?.Trim();
         if (string.IsNullOrEmpty(entry.ItemId))
             return new(null, string.IsNullOrEmpty(quantityText) ? null : WorkloadError.MissingItem);
