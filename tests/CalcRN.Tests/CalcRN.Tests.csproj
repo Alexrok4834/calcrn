@@ -8,6 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../src/CalcRN.App/ExcelReport.cs" Link="ReportExport/ExcelReport.cs" />
+    <Compile Include="../../src/CalcRN.App/ReportLayout.cs" Link="ReportExport/ReportLayout.cs" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="MSTest" Version="4.0.2" />
   </ItemGroup>
 

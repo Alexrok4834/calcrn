@@ -36,6 +36,8 @@
       <Button Content="Новый расчёт" Click="NewCalculation"/>
       <Button Content="Открыть расчёт" Margin="8,0,0,0" Click="OpenCalculation"/>
       <Button Content="Сохранить расчёт" Margin="8,0,0,0" Click="SaveCalculation"/>
+      <Button Content="Экспорт в Excel" Margin="8,0,0,0" Click="ExportExcel"/>
+      <Button Content="Печать" Margin="8,0,0,0" Click="PrintCalculation"/>
      </WrapPanel>
      <StackPanel x:Name="Actions" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
       <Button Content="Добавить строку" Click="AddRow"/>

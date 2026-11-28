@@ -15,10 +15,12 @@ public readonly record struct MinuteRange
     public decimal Minimum { get; }
     public decimal Maximum { get; }
 
+    public static decimal RoundedHours(decimal minutes) => decimal.Round(minutes / 60m, 4, MidpointRounding.AwayFromZero);
+
     public string FormatHours()
     {
         static string Hours(decimal minutes) =>
-            decimal.Round(minutes / 60m, 4, MidpointRounding.AwayFromZero)
+            RoundedHours(minutes)
                 .ToString("0.####", CultureInfo.GetCultureInfo("ru-RU"));
 
         return Minimum == Maximum ? Hours(Minimum) : $"{Hours(Minimum)}–{Hours(Maximum)}";
