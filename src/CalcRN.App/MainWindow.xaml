@@ -32,6 +32,11 @@
   <TabControl>
    <TabItem Header="Калькулятор">
     <DockPanel Margin="10">
+     <WrapPanel x:Name="FileActions" DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Button Content="Новый расчёт" Click="NewCalculation"/>
+      <Button Content="Открыть расчёт" Margin="8,0,0,0" Click="OpenCalculation"/>
+      <Button Content="Сохранить расчёт" Margin="8,0,0,0" Click="SaveCalculation"/>
+     </WrapPanel>
      <StackPanel x:Name="Actions" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
       <Button Content="Добавить строку" Click="AddRow"/>
       <Button Content="Удалить строку" Margin="8,0,0,0" Click="DeleteRow"

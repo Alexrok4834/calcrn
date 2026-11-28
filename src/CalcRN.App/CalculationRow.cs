@@ -34,12 +34,12 @@ public sealed record CatalogDisplay(CatalogItem Item)
     }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }
 
-public sealed class CalculationRow(Action recalculate) : INotifyPropertyChanged
+public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection = null, string initialQuery = "", string initialQuantity = "") : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
-    public CatalogDisplay? Selected { get; private set; }
-    public string Query { get; private set; } = "";
-    private string quantity = "";
+    public CatalogDisplay? Selected { get; private set; } = selection;
+    public string Query { get; private set; } = initialQuery;
+    private string quantity = initialQuantity;
     public string Quantity
     {
         get => quantity;

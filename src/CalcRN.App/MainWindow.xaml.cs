@@ -22,12 +22,15 @@ public partial class MainWindow : Window
             catalog = WorkCatalog.Load(stream);
             Reference.ItemsSource = Search("", false);
             InsertBlankRow();
+            savedRows = Snapshot();
+            ContentRendered += OfferRecovery;
+            Closing += SaveOnClosing;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             CatalogError.Text = "Справочник нормативов не загружен. Проверьте файл catalog.json в папке приложения.";
             CatalogError.Visibility = Visibility.Visible;
-            Actions.IsEnabled = Entries.IsEnabled = Filter.IsEnabled = false;
+            FileActions.IsEnabled = Actions.IsEnabled = Entries.IsEnabled = Filter.IsEnabled = false;
             Total.Text = "Недоступно";
         }
     }

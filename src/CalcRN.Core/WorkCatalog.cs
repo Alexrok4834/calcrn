@@ -28,13 +28,15 @@ public sealed class WorkCatalog
     };
 
     private readonly FrozenDictionary<string, CatalogItem> byId;
+    public string ContentSha256 { get; }
     public string Version { get; }
     public CatalogSource Source { get; }
     public IReadOnlyList<CatalogItem> Items { get; }
     public IReadOnlyDictionary<string, MinuteRange> SelectableRates { get; }
 
-    private WorkCatalog(Document document)
+    private WorkCatalog(Document document, string contentSha256)
     {
+        ContentSha256 = contentSha256;
         Version = document.CatalogVersion;
         Source = document.Source;
         Items = Array.AsReadOnly(document.Items);
@@ -47,7 +49,10 @@ public sealed class WorkCatalog
 
     public static WorkCatalog Load(Stream json)
     {
-        var document = JsonSerializer.Deserialize<Document>(json, Options);
+        using var content = new MemoryStream();
+        json.CopyTo(content);
+        var bytes = content.GetBuffer().AsSpan(0, checked((int)content.Length));
+        var document = JsonSerializer.Deserialize<Document>(bytes, Options);
         if (document is not { SchemaVersion: 1, Items.Length: > 0 } ||
             string.IsNullOrWhiteSpace(document.CatalogVersion) ||
             document.Source is not { Appendix: 12, SourceSha256.Length: 64 } source ||
@@ -76,7 +81,7 @@ public sealed class WorkCatalog
             if (item.Status != CatalogStatus.Calculable && string.IsNullOrWhiteSpace(item.Note))
                 throw new InvalidDataException("Unavailable work requires a reason.");
         }
-        return new(document);
+        return new(document, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
     }
 
     public CatalogItem? Find(string id) => byId.GetValueOrDefault(id);
