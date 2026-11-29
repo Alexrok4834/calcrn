@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <None Update="catalog.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="..\CalcRN.Core\CalcRN.Core.csproj" />
   </ItemGroup>
 
@@ -13,5 +14,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
+
+  <Target Name="IncludeRuntimeNotices" BeforeTargets="ComputeFilesToPublish"
+          DependsOnTargets="ResolveFrameworkReferences" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_RuntimeNotice Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*"
+                      Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App' or '%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.WindowsDesktop.App'">
+        <FrameworkName>%(ResolvedRuntimePack.FrameworkName)</FrameworkName>
+      </_RuntimeNotice>
+      <ResolvedFileToPublish Include="@(_RuntimeNotice)">
+        <RelativePath>licenses/%(_RuntimeNotice.FrameworkName)/%(_RuntimeNotice.Filename)%(_RuntimeNotice.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>
