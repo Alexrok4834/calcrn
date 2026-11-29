@@ -1,4 +1,6 @@
 using static CalcRN.Tests.CatalogFixture;
+using CalcRN.App;
+using ClosedXML.Excel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CalcRN.Core;
@@ -8,6 +10,90 @@ namespace CalcRN.Tests;
 [TestClass]
 public class WorkCatalogTests
 {
+    private static JsonObject SplitFixture()
+    {
+        var data = Fixture();
+        var items = data["items"]!.AsArray();
+        var work = items[1]!.AsObject();
+        work["groupId"] = "sample";
+        work["sourceValueText"] = null;
+        work["breakdown"] = JsonNode.Parse("""
+            {"origin":"derived","totalMinutes":40,"components":[
+              {"name":"Подготовка пробы","page":54,"sourceValueText":"10","minutes":10}]}
+            """);
+        var preparation = work.DeepClone();
+        preparation["id"] = "prep";
+        preparation["role"] = "preparation";
+        preparation["normMinMinutes"] = 10;
+        preparation["normMaxMinutes"] = 10;
+        items.Add(preparation);
+        return data;
+    }
+
+    [TestMethod]
+    public void DerivedSplitPreservesItsSourceWithoutOfferingTheTotal()
+    {
+        var catalog = Load(SplitFixture());
+        var item = catalog.Find("second")!;
+        Assert.IsNull(item.SourceValueText);
+        Assert.AreEqual(TotalOrigin.Derived, item.Breakdown!.Origin);
+        Assert.AreEqual(40m, item.Breakdown.TotalMinutes);
+        Assert.AreEqual(new PreparationComponent("Подготовка пробы", 54, "10", 10m),
+            item.Breakdown.Components.Single());
+        Assert.HasCount(2, catalog.SelectableRates);
+        Assert.AreEqual(new MinuteRange(30, 30), catalog.SelectableRates["second"]);
+        Assert.AreEqual(new MinuteRange(10, 10), catalog.SelectableRates["prep"]);
+    }
+
+    [TestMethod]
+    public void WastewaterAlternativeKeepsBasePreparationAndSourceInTheReport()
+    {
+        var data = SplitFixture();
+        var items = data["items"]!.AsArray();
+        foreach (var index in new[]{1, 2}) items[index]!["sourceCode"] = "2.4.1.4";
+        var alternative = items[2]!.DeepClone();
+        alternative["id"] = "wastewater";
+        alternative["breakdown"]!["preparationFactor"] = 1.30m;
+        alternative["normMinMinutes"] = 13;
+        alternative["normMaxMinutes"] = 13;
+        items.Add(alternative);
+        var catalog = Load(data);
+        var report = CalculationReport.Create(catalog,
+            [new("second", "", "1"), new("wastewater", "", "2")], out var error);
+        Assert.IsNull(error);
+        Assert.AreEqual(new MinuteRange(56, 56), report!.Total);
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xlsx");
+        try
+        {
+            ExcelReport.Save(path, report);
+            using var book = new XLWorkbook(path);
+            var note = book.Worksheet("Расчет").Cell("A7").GetString();
+            Assert.Contains("Общий норматив по сумме стадий: 40 мин", note);
+            Assert.Contains("Подготовка пробы (10 мин, стр. 54)", note);
+            Assert.Contains("коэффициент 1,3", note);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void IncompleteInconsistentOrNonConservingSplitIsRejected()
+    {
+        foreach (var invalidate in new Action<JsonArray>[]
+        {
+            items => items.RemoveAt(2),
+            items => items[2]!["groupId"] = null,
+            items => items[2]!["normMaxMinutes"] = 11,
+            items => items[2]!["breakdown"]!["totalMinutes"] = 41,
+            items => items[2]!["breakdown"]!["components"]![0]!["minutes"] = 11,
+            items => items[1]!["sourceValueText"] = "40",
+        })
+        {
+            var data = SplitFixture();
+            invalidate(data["items"]!.AsArray());
+            Assert.ThrowsExactly<InvalidDataException>(() => Load(data));
+        }
+    }
+
     [TestMethod]
     public void SearchPreservesIdentityAndUnavailableEntriesAreNotSelectable()
     {

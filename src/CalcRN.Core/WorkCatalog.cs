@@ -10,11 +10,21 @@ public enum CatalogRole { Work, Preparation, Standalone }
 
 public sealed record CatalogSource(string OrderNumber, string Date, int Appendix, string SourceSha256);
 
+public enum TotalOrigin { Explicit, Derived }
+
+public sealed record PreparationComponent(string Name, int Page, string SourceValueText, decimal Minutes);
+
+public sealed record TimeBreakdown(TotalOrigin Origin, decimal TotalMinutes,
+    ImmutableArray<PreparationComponent> Components, decimal PreparationFactor = 1m);
+
 public sealed record CatalogItem(
     string Id, string SourceCode, ImmutableArray<int> SourcePages, string SectionPath,
     string SourceName, string DisplayName, string? Variant, string? Unit, string? BasisText,
     string? SourceValueText, string SourceTimeUnit, decimal? NormMinMinutes,
-    decimal? NormMaxMinutes, CatalogRole Role, string? GroupId, CatalogStatus Status, string? Note);
+    decimal? NormMaxMinutes, CatalogRole Role, string? GroupId, CatalogStatus Status, string? Note)
+{
+    public TimeBreakdown? Breakdown { get; init; }
+}
 
 public sealed class WorkCatalog
 {
@@ -81,7 +91,61 @@ public sealed class WorkCatalog
             if (item.Status != CatalogStatus.Calculable && string.IsNullOrWhiteSpace(item.Note))
                 throw new InvalidDataException("Unavailable work requires a reason.");
         }
+        foreach (var group in document.Items.Where(item => item.GroupId is not null).GroupBy(item => item.GroupId))
+        {
+            if (group.Any(item => item.Breakdown is not null))
+                ValidateBreakdown(group);
+        }
+        if (document.Items.Any(item => item.Breakdown is not null && string.IsNullOrWhiteSpace(item.GroupId)))
+            throw new InvalidDataException("A time breakdown requires a group.");
         return new(document, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
+    }
+
+    private static void ValidateBreakdown(IEnumerable<CatalogItem> group)
+    {
+        var main = group.Where(item => item.Role == CatalogRole.Work).ToArray();
+        if (main.Length != 1 || main[0].Breakdown is not { } source || source.TotalMinutes < 0 ||
+            source.Components.IsDefaultOrEmpty || source.Components.Any(component => component is null ||
+                string.IsNullOrWhiteSpace(component.Name) || string.IsNullOrWhiteSpace(component.SourceValueText) ||
+                component.Minutes < 0))
+            throw new InvalidDataException("Invalid source for a time breakdown.");
+
+        decimal preparation = 0;
+        foreach (var component in source.Components)
+        {
+            if (component.Minutes > source.TotalMinutes - preparation)
+                throw new InvalidDataException("Preparation exceeds the total.");
+            preparation += component.Minutes;
+        }
+        var factors = new HashSet<decimal>();
+        foreach (var item in group)
+        {
+            if (item.Breakdown is not { } part || part.TotalMinutes != source.TotalMinutes ||
+                part.Origin != source.Origin || part.Components.IsDefaultOrEmpty ||
+                !part.Components.SequenceEqual(source.Components) || item.SourceCode != main[0].SourceCode ||
+                item.SourceValueText != main[0].SourceValueText ||
+                (part.Origin == TotalOrigin.Derived) != string.IsNullOrWhiteSpace(item.SourceValueText) ||
+                part.Components.Any(component => !item.SourcePages.Contains(component.Page)))
+                throw new InvalidDataException("Inconsistent breakdown source.");
+
+            decimal expected;
+            if (item.Role == CatalogRole.Work && part.PreparationFactor == 1m)
+                expected = source.TotalMinutes - preparation;
+            else if (item.Role == CatalogRole.Preparation && part.PreparationFactor is 1m or 1.30m &&
+                     factors.Add(part.PreparationFactor))
+            {
+                if (part.PreparationFactor != 1m && !item.SourceCode.StartsWith("2.4.1.", StringComparison.Ordinal))
+                    throw new InvalidDataException("Wastewater adjustment outside water testing.");
+                try { expected = checked(preparation * part.PreparationFactor); }
+                catch (OverflowException error) { throw new InvalidDataException("Preparation rate overflow.", error); }
+            }
+            else
+                throw new InvalidDataException("Invalid or duplicate breakdown role.");
+            if (item.NormMinMinutes != expected || item.NormMaxMinutes != expected)
+                throw new InvalidDataException("Breakdown rate does not match its source.");
+        }
+        if (!factors.Contains(1m))
+            throw new InvalidDataException("Missing base preparation rate.");
     }
 
     public CatalogItem? Find(string id) => byId.GetValueOrDefault(id);

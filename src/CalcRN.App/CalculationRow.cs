@@ -30,7 +30,7 @@ public sealed record CatalogDisplay(CatalogItem Item)
         }, $"Приложение 12, стр. {string.Join(", ", Item.SourcePages)}",
         $"База количества: {Item.BasisText ?? "не указана"}",
         $"Исходное время: {Item.SourceValueText ?? "не указано"} {Item.SourceTimeUnit}",
-        Minutes is { } rate ? ExactMinutes(rate) : null, Item.Note
+        Minutes is { } rate ? ExactMinutes(rate) : null, ReportLayout.BreakdownDetails(Item), Item.Note
     }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }
 

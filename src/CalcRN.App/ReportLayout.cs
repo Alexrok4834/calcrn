@@ -1,3 +1,4 @@
+using System.Globalization;
 using CalcRN.Core;
 
 namespace CalcRN.App;
@@ -11,9 +12,19 @@ internal static class ReportLayout
     public static string SourceLine(CalculationReport report) =>
         $"Приказ № {report.Source.OrderNumber} от {report.Source.Date}, приложение {report.Source.Appendix}. Версия справочника: {report.CatalogVersion}";
 
+    internal static string? BreakdownDetails(CatalogItem item)
+    {
+        if (item.Breakdown is not { } breakdown) return null;
+        var culture = CultureInfo.GetCultureInfo("ru-RU");
+        var origin = breakdown.Origin == TotalOrigin.Derived ? "Общий норматив по сумме стадий" : "Общий норматив по приказу";
+        var components = breakdown.Components.Select(c => $"{c.Name} ({c.Minutes.ToString(culture)} мин, стр. {c.Page})");
+        var adjustment = breakdown.PreparationFactor == 1m ? "" : " Для сточных вод применяется коэффициент 1,3.";
+        return $"{origin}: {breakdown.TotalMinutes.ToString(culture)} мин. Пробоподготовка: {string.Join(", ", components)}.{adjustment}";
+    }
+
     public static IEnumerable<string> Notes(CalculationReport report) =>
         report.Rows.Select(r => r.Item).DistinctBy(item => item.Id).Select(item =>
             string.Join(" · ", new[] { item.SourceCode, item.DisplayName, item.SectionPath, item.Variant,
-                item.BasisText, $"{item.SourceValueText} {item.SourceTimeUnit}", item.Note,
+                item.BasisText, $"{item.SourceValueText} {item.SourceTimeUnit}", BreakdownDetails(item), item.Note,
                 $"стр. {string.Join(", ", item.SourcePages)}" }.Where(s => !string.IsNullOrWhiteSpace(s))));
 }
