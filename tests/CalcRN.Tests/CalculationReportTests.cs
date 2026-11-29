@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CalcRN.App;
 using CalcRN.Core;
 using ClosedXML.Excel;
@@ -29,7 +30,12 @@ public class CalculationReportTests
     public void ExcelRoundTripPreservesTypesRangesAndConditions()
     {
         var data = Fixture();
+        data["source"]!["footnotes"] = JsonNode.Parse("""
+            [{"marker":"<*>","text":"Общее условие","page":104},
+             {"marker":"<**>","text":"Отдельное условие","page":104}]
+            """);
         var scalar = data["items"]![1]!;
+        scalar["sectionPath"] = "Раздел <*>";
         scalar["displayName"] = "=1+1";
         scalar["note"] = "Предупреждение";
         var interval = scalar.DeepClone();
@@ -37,7 +43,10 @@ public class CalculationReportTests
         interval["normMinMinutes"] = 90;
         interval["normMaxMinutes"] = 125;
         data["items"]!.AsArray().Add(interval);
-        var report = CalculationReport.Create(Load(data),
+        var catalog = Load(data);
+        Assert.IsTrue(catalog.Find("first")!.Footnotes.IsEmpty);
+        Assert.AreEqual("<*>", catalog.Find("second")!.Footnotes.Single().Marker);
+        var report = CalculationReport.Create(catalog,
             [new("second", "", "3"), new(null, "", ""), new("range", "", "2")], out var error);
         Assert.IsNull(error);
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xlsx");
@@ -61,6 +70,9 @@ public class CalculationReportTests
             Assert.AreEqual("4,5–5,6667", sheet.Cell("E4").GetString());
             Assert.Contains("368", sheet.Cell("A5").GetString());
             Assert.Contains("Предупреждение", sheet.Cell("A6").GetString());
+            var notes = sheet.Column(1).CellsUsed().Select(cell => cell.GetString()).ToList();
+            Assert.AreEqual(1, notes.Count(text => text == "<*> Общее условие (стр. 104)"));
+            Assert.IsFalse(notes.Any(text => text.Contains("Отдельное условие")));
             Assert.IsFalse(sheet.CellsUsed().Any(c => c.HasFormula));
         }
         finally { File.Delete(path); }

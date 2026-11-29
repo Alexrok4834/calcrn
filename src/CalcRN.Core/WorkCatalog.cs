@@ -8,7 +8,12 @@ namespace CalcRN.Core;
 public enum CatalogStatus { Calculable, Pending, Reference, Excluded }
 public enum CatalogRole { Work, Preparation, Standalone }
 
-public sealed record CatalogSource(string OrderNumber, string Date, int Appendix, string SourceSha256);
+public sealed record SourceFootnote(string Marker, string Text, int Page);
+
+public sealed record CatalogSource(string OrderNumber, string Date, int Appendix, string SourceSha256)
+{
+    public ImmutableArray<SourceFootnote> Footnotes { get; init; } = [];
+}
 
 public enum TotalOrigin { Explicit, Derived }
 
@@ -24,6 +29,8 @@ public sealed record CatalogItem(
     decimal? NormMaxMinutes, CatalogRole Role, string? GroupId, CatalogStatus Status, string? Note)
 {
     public TimeBreakdown? Breakdown { get; init; }
+    [JsonIgnore]
+    public ImmutableArray<SourceFootnote> Footnotes { get; internal init; } = [];
 }
 
 public sealed class WorkCatalog
@@ -70,9 +77,19 @@ public sealed class WorkCatalog
             string.IsNullOrWhiteSpace(source.OrderNumber) || string.IsNullOrWhiteSpace(source.Date))
             throw new InvalidDataException("Invalid catalog header.");
 
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in document.Items)
+        var markers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var footnote in source.Footnotes)
         {
+            if (footnote is null || string.IsNullOrWhiteSpace(footnote.Marker) ||
+                string.IsNullOrWhiteSpace(footnote.Text) || footnote.Page is < 54 or > 104 ||
+                !markers.Add(footnote.Marker))
+                throw new InvalidDataException("Invalid or duplicate source footnote.");
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < document.Items.Length; index++)
+        {
+            var item = document.Items[index];
             if (item is null || string.IsNullOrWhiteSpace(item.Id) ||
                 !item.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') ||
                 !ids.Add(item.Id) || string.IsNullOrWhiteSpace(item.DisplayName) ||
@@ -90,6 +107,10 @@ public sealed class WorkCatalog
                 throw new InvalidDataException("Selectable work requires a rate and a quantity basis.");
             if (item.Status != CatalogStatus.Calculable && string.IsNullOrWhiteSpace(item.Note))
                 throw new InvalidDataException("Unavailable work requires a reason.");
+            if (!source.Footnotes.IsEmpty)
+                document.Items[index] = item with { Footnotes = source.Footnotes.Where(f =>
+                    item.SectionPath.Contains(f.Marker, StringComparison.Ordinal) ||
+                    item.SourceName.Contains(f.Marker, StringComparison.Ordinal)).ToImmutableArray() };
         }
         foreach (var group in document.Items.Where(item => item.GroupId is not null).GroupBy(item => item.GroupId))
         {

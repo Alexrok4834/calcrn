@@ -22,9 +22,16 @@ internal static class ReportLayout
         return $"{origin}: {breakdown.TotalMinutes.ToString(culture)} мин. Пробоподготовка: {string.Join(", ", components)}.{adjustment}";
     }
 
-    public static IEnumerable<string> Notes(CalculationReport report) =>
-        report.Rows.Select(r => r.Item).DistinctBy(item => item.Id).Select(item =>
-            string.Join(" · ", new[] { item.SourceCode, item.DisplayName, item.SectionPath, item.Variant,
+    internal static string FootnoteText(SourceFootnote note) =>
+        $"{note.Marker} {note.Text} (стр. {note.Page})";
+
+    public static IEnumerable<string> Notes(CalculationReport report)
+    {
+        foreach (var item in report.Rows.Select(r => r.Item).DistinctBy(item => item.Id))
+            yield return string.Join(" · ", new[] { item.SourceCode, item.DisplayName, item.SectionPath, item.Variant,
                 item.BasisText, $"{item.SourceValueText} {item.SourceTimeUnit}", BreakdownDetails(item), item.Note,
-                $"стр. {string.Join(", ", item.SourcePages)}" }.Where(s => !string.IsNullOrWhiteSpace(s))));
+                $"стр. {string.Join(", ", item.SourcePages)}" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        foreach (var note in report.Rows.SelectMany(r => r.Item.Footnotes).Distinct())
+            yield return FootnoteText(note);
+    }
 }

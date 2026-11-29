@@ -31,7 +31,7 @@ public sealed record CatalogDisplay(CatalogItem Item)
         $"База количества: {Item.BasisText ?? "не указана"}",
         $"Исходное время: {Item.SourceValueText ?? "не указано"} {Item.SourceTimeUnit}",
         Minutes is { } rate ? ExactMinutes(rate) : null, ReportLayout.BreakdownDetails(Item), Item.Note
-    }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    }.Where(value => !string.IsNullOrWhiteSpace(value)).Concat(Item.Footnotes.Select(ReportLayout.FootnoteText)));
 }
 
 public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection = null, string initialQuery = "", string initialQuantity = "") : INotifyPropertyChanged
