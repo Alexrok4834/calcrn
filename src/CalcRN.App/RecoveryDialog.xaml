@@ -1,0 +1,18 @@
+<Window x:Class="CalcRN.App.RecoveryDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Восстановление расчёта" Language="ru-RU"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+        FocusManager.FocusedElement="{Binding ElementName=StartEmpty}">
+    <StackPanel Margin="24">
+        <TextBlock Text="Восстановить последний расчёт?" FontSize="16"
+                   Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Восстановить" Padding="12,5" Click="Restore"/>
+            <Button x:Name="StartEmpty" Content="Начать новый" Padding="12,5" Margin="8,0,0,0"
+                    IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

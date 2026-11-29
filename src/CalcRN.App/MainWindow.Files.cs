@@ -77,6 +77,13 @@ public partial class MainWindow
         try
         {
             var document = CalculationFile.Read(path, catalog!);
+            if (recovery)
+            {
+                if (!document.Any(row => row.ItemId is not null || !string.IsNullOrWhiteSpace(row.Query)
+                    || !string.IsNullOrWhiteSpace(row.Quantity))) return;
+                var prompt = new RecoveryDialog { Owner = this };
+                if (prompt.ShowDialog() != true) return;
+            }
             var replacement = document.Select(draft =>
             {
                 var item = draft.ItemId is null ? null : new CatalogDisplay(catalog!.Find(draft.ItemId)!);
@@ -106,8 +113,7 @@ public partial class MainWindow
     private void OfferRecovery(object? sender, EventArgs e)
     {
         ContentRendered -= OfferRecovery;
-        if (File.Exists(RecoveryPath) && MessageBox.Show(this, "Восстановить последний расчёт?", "Восстановление расчёта",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (File.Exists(RecoveryPath))
             LoadCalculation(RecoveryPath, recovery: true);
     }
 
