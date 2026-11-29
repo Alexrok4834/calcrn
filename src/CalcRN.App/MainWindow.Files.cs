@@ -9,7 +9,7 @@ namespace CalcRN.App;
 
 public partial class MainWindow
 {
-    private const string CalculationFilter = "Расчёты CalcRN (*.calcrn.json)|*.calcrn.json";
+    private const string CalculationFilter = "Расчёты CalcRN (*.calcrn)|*.calcrn";
     private DraftRow[] savedRows = [];
     private string? currentPath;
 
@@ -38,11 +38,13 @@ public partial class MainWindow
     {
         var dialog = new SaveFileDialog
         {
-            Filter = CalculationFilter, AddExtension = true, DefaultExt = ".calcrn.json",
+            Filter = CalculationFilter, AddExtension = true, DefaultExt = ".calcrn",
             OverwritePrompt = true, Title = "Сохранить расчёт",
             InitialDirectory = Path.GetDirectoryName(currentPath) ??
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            FileName = Path.GetFileName(currentPath) ?? "Расчёт.calcrn.json"
+            FileName = currentPath?.EndsWith(".calcrn.json", StringComparison.OrdinalIgnoreCase) == true
+                ? Path.GetFileNameWithoutExtension(currentPath)
+                : Path.GetFileName(currentPath) ?? "Расчёт.calcrn"
         };
         if (dialog.ShowDialog(this) != true) return;
         try
@@ -63,7 +65,7 @@ public partial class MainWindow
     {
         var dialog = new OpenFileDialog
         {
-            Filter = CalculationFilter, Title = "Открыть расчёт",
+            Filter = "Расчёты CalcRN (*.calcrn, *.calcrn.json)|*.calcrn;*.calcrn.json", Title = "Открыть расчёт",
             InitialDirectory = Path.GetDirectoryName(currentPath) ??
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         };
