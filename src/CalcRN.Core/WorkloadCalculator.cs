@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 
 namespace CalcRN.Core;
 
@@ -60,7 +61,7 @@ public static class WorkloadCalculator
             {
                 try
                 {
-                    total = new(total.Minimum + minutes.Minimum, total.Maximum + minutes.Maximum);
+                    total = new(AddMinutes(total.Minimum, minutes.Minimum), AddMinutes(total.Maximum, minutes.Maximum));
                 }
                 catch (OverflowException)
                 {
@@ -88,11 +89,38 @@ public static class WorkloadCalculator
 
         try
         {
-            return new(new MinuteRange(rate.Minimum * quantity, rate.Maximum * quantity), null);
+            return new(new MinuteRange(MultiplyMinutes(rate.Minimum, quantity), MultiplyMinutes(rate.Maximum, quantity)), null);
         }
         catch (OverflowException)
         {
             return new(null, WorkloadError.Overflow);
         }
+    }
+
+    private static decimal MultiplyMinutes(decimal rate, decimal quantity)
+    {
+        var result = rate * quantity;
+        if (result.Scale < rate.Scale && ScaledInteger(result, rate.Scale) != ScaledInteger(rate, rate.Scale) * (BigInteger)quantity)
+            throw new OverflowException();
+        return result;
+    }
+
+    private static decimal AddMinutes(decimal left, decimal right)
+    {
+        var result = left + right;
+        var scale = Math.Max(left.Scale, right.Scale);
+        if (result.Scale < scale && ScaledInteger(result, scale) != ScaledInteger(left, scale) + ScaledInteger(right, scale))
+            throw new OverflowException();
+        return result;
+    }
+
+    // A reduced decimal scale can discard either trailing zeros or significant digits.
+    // Compare the nonnegative minute values as integers at their original precision.
+    private static BigInteger ScaledInteger(decimal value, byte scale)
+    {
+        Span<int> words = stackalloc int[4];
+        decimal.GetBits(value, words);
+        var coefficient = ((BigInteger)(uint)words[2] << 64) + ((BigInteger)(uint)words[1] << 32) + (uint)words[0];
+        return coefficient * BigInteger.Pow(10, scale - value.Scale);
     }
 }

@@ -81,6 +81,23 @@ public class WorkloadCalculatorTests
     }
 
     [TestMethod]
+    public void UnrepresentableFractionalMinutesSuppressTheRowOrTotal()
+    {
+        var rates = new Dictionary<string, MinuteRange> { ["half"] = new(0.5m, 0.5m), ["minute"] = new(1, 1) };
+        var exact = WorkloadCalculator.Calculate([new("half", "79228162514264337593543950334")], rates);
+        Assert.AreEqual(new MinuteRange(39614081257132168796771975167m, 39614081257132168796771975167m), exact.TotalMinutes);
+        rates["mixed"] = new(0.5m, 1.5m);
+        var product = WorkloadCalculator.Calculate([new("mixed", "10000000000000000000000000001")], rates);
+        Assert.AreEqual(WorkloadError.Overflow, product.Entries.Single().Error);
+        Assert.IsNull(product.TotalMinutes);
+
+        var sum = WorkloadCalculator.Calculate([new("minute", "10000000000000000000000000000"), new("half", "1")], rates);
+        Assert.IsTrue(sum.Entries.All(row => row.Error is null));
+        Assert.AreEqual(WorkloadError.Overflow, sum.TotalError);
+        Assert.IsNull(sum.TotalMinutes);
+    }
+
+    [TestMethod]
     public void InvalidBoundsAreRejected()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MinuteRange(-1, 0));
