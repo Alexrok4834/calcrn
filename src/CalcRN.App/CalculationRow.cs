@@ -25,7 +25,13 @@ public sealed record CatalogDisplay(CatalogItem Item)
         {
             CatalogStatus.Reference => "Справочная позиция",
             CatalogStatus.Excluded => "Исключено из расчёта",
-            CatalogStatus.Pending => "Требует уточнения",
+            CatalogStatus.Pending when Minutes.HasValue && string.IsNullOrWhiteSpace(Item.BasisText) =>
+                "Для расчёта нужно определить, что вводить как одну единицу количества.",
+            CatalogStatus.Pending when Minutes is null && Item.SourceCode.StartsWith("2.6.3.", StringComparison.Ordinal) =>
+                "Время указано по этапам. Общая норма за весь опыт не рассчитана.",
+            CatalogStatus.Pending when Minutes is null && string.IsNullOrWhiteSpace(Item.SourceValueText) =>
+                "В приказе не указано время на работу целиком.",
+            CatalogStatus.Pending => "Условия расчёта требуют уточнения.",
             _ => null
         }, $"Приложение 12, стр. {string.Join(", ", Item.SourcePages)}",
         $"База количества: {Item.BasisText ?? "не указана"}",
