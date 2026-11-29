@@ -1,0 +1,2 @@
+# Saved calculations identify the catalog by its exact bytes.
+/src/CalcRN.App/catalog.json -text diff
