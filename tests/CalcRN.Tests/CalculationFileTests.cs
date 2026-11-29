@@ -34,6 +34,17 @@ public class CalculationFileTests
     }
 
     [TestMethod]
+    public void DuplicateQuantityInDraftIsRejected()
+    {
+        CalculationFile.Write(Target, catalog, Entries, false);
+        var json = JsonNode.Parse(File.ReadAllText(Target))!.ToJsonString();
+        var ambiguous = json.Replace("\"quantity\":\"002\"", "\"quantity\":\"002\",\"quantity\":\"5\"");
+        Assert.AreNotEqual(json, ambiguous);
+        File.WriteAllText(Target, ambiguous);
+        Assert.Throws<JsonException>(() => CalculationFile.Read(Target, catalog));
+    }
+
+    [TestMethod]
     public void FailedReplacementPreservesOldFileAndRemovesTemporaryFile()
     {
         CalculationFile.Write(Target, catalog, Entries, false);

@@ -75,13 +75,32 @@
     </DockPanel>
    </TabItem>
    <TabItem Header="Справочник нормативов">
-    <DockPanel Margin="10">
-     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+    <Grid Margin="10">
+     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="3*"/>
+      <RowDefinition>
+       <RowDefinition.Style>
+        <Style TargetType="RowDefinition">
+         <Setter Property="Height" Value="2*"/>
+         <Style.Triggers>
+          <DataTrigger Binding="{Binding ElementName=Reference, Path=SelectedItem}" Value="{x:Null}">
+           <Setter Property="Height" Value="0"/>
+          </DataTrigger>
+         </Style.Triggers>
+        </Style>
+       </RowDefinition.Style>
+      </RowDefinition>
+     </Grid.RowDefinitions>
+     <DockPanel Margin="0,0,0,8">
       <Label Target="{Binding ElementName=Filter}" Content="Поиск по справочнику"/>
       <TextBox x:Name="Filter" Padding="4" TextChanged="FilterChanged"/>
      </DockPanel>
-     <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding ElementName=Reference, Path=SelectedItem.Details}" TextWrapping="Wrap"/>
-     <DataGrid x:Name="Reference" AutomationProperties.Name="Справочник нормативов">
+      <ScrollViewer Grid.Row="2"
+                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+       <TextBlock Margin="0,8,0,0" Text="{Binding ElementName=Reference, Path=SelectedItem.Details}" TextWrapping="Wrap"/>
+      </ScrollViewer>
+      <DataGrid Grid.Row="1" x:Name="Reference" AutomationProperties.Name="Справочник нормативов">
       <DataGrid.Columns>
        <DataGridTemplateColumn Header="Наименование выполненных работ" Width="3*">
         <DataGridTemplateColumn.CellTemplate><DataTemplate>
@@ -91,8 +110,8 @@
        <DataGridTextColumn Header="Единица измерения результата" Binding="{Binding Unit}" Width="*"/>
        <DataGridTextColumn Header="Норматив количества часов" Binding="{Binding Hours}" Width="*"/>
       </DataGrid.Columns>
-     </DataGrid>
-    </DockPanel>
+      </DataGrid>
+    </Grid>
    </TabItem>
   </TabControl>
  </DockPanel>

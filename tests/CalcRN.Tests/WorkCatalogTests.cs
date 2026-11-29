@@ -10,6 +10,16 @@ namespace CalcRN.Tests;
 [TestClass]
 public class WorkCatalogTests
 {
+    [TestMethod]
+    public void DuplicateRateInCatalogIsRejected()
+    {
+        var json = Fixture().ToJsonString();
+        var ambiguous = json.Replace("\"normMinMinutes\":30", "\"normMinMinutes\":5,\"normMinMinutes\":30");
+        Assert.AreNotEqual(json, ambiguous);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(ambiguous));
+        Assert.Throws<JsonException>(() => WorkCatalog.Load(stream));
+    }
+
     private static JsonObject SplitFixture()
     {
         var data = Fixture();
