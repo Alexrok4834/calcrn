@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "appendices-10-12-2026-12-15",
+  "catalogVersion": "appendices-10-12-2026-12-15-r2",
   "source": {
     "orderNumber": "368",
     "date": "2008-10-10",
@@ -513,8 +513,8 @@
       "sourceName": "Отбор проб атмосферного воздуха, воздуха рабочей зоны",
       "displayName": "Отбор проб атмосферного воздуха, воздуха рабочей зоны",
       "variant": null,
-      "unit": "1 точка",
-      "basisText": "1 точка",
+      "unit": "1 рабочее место",
+      "basisText": "1 рабочее место",
       "sourceValueText": "в соответствии с МУ (раздел лабораторных исследований)",
       "sourceTimeUnit": "до, час.",
       "normMinMinutes": null,
@@ -522,7 +522,7 @@
       "role": "work",
       "groupId": null,
       "status": "manual",
-      "note": "Введите время на одну точку в часах по МУ."
+      "note": "Введите время в часах на одно рабочее место по МУ."
     },
     {
       "id": "2.1.8-work",

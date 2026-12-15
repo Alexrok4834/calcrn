@@ -24,6 +24,34 @@ public class CalculationFileTests
     }
 
     [TestMethod]
+    public void AirDraftKeepsPilotPointsAcrossResaving()
+    {
+        var data = Fixture();
+        data["catalogVersion"] = "appendices-10-12-2026-12-15-r2";
+        var air = data["items"]![0]!;
+        air["id"] = "2.1.7-work";
+        air["status"] = "manual";
+        air["sourceCode"] = "2.1.7";
+        air["unit"] = "1 рабочее место";
+        air["basisText"] = "1 рабочее место";
+        air["normMinMinutes"] = air["normMaxMinutes"] = null;
+        var current = Load(data);
+        File.WriteAllText(Target, """
+            {"schemaVersion":1,"catalogVersion":"appendices-10-12-2026-12-15",
+             "catalogSha256":"2D3C1EE533C74CF7129C4475619463E0852F8C9235563E426A24B57446A1F560",
+             "rows":[{"itemId":"2.1.7-work","query":"","quantity":"2","customHours":"0,75"}]}
+            """);
+        var previous = CalculationFile.Read(Target, current).Single();
+        var fresh = previous with { ItemId = current.Search("2.1.7", true).Single().Id };
+        CalculationFile.Write(Target, current, [previous, fresh], true);
+        var report = CalculationReport.Create(current, CalculationFile.Read(Target, current), out var error);
+        Assert.IsNull(error);
+        Assert.AreEqual("1 точка", report!.Rows[0].Item.Unit);
+        Assert.AreEqual("1 рабочее место", report.Rows[1].Item.Unit);
+        Assert.AreEqual(new MinuteRange(180, 180), report.Total);
+    }
+
+    [TestMethod]
     public void MixedAppendicesAndRatesSurviveSaving()
     {
         var data = Fixture();

@@ -185,7 +185,20 @@ public sealed class WorkCatalog
             throw new InvalidDataException("Missing base preparation rate.");
     }
 
-    public CatalogItem? Find(string id) => byId.GetValueOrDefault(id);
+    internal const string LegacyAirId = "2.1.7-work-point-v110";
+
+    public CatalogItem? Find(string id)
+    {
+        // Only saved rows from the point-based pilot use this ID. New selections use workplaces.
+        if (id == LegacyAirId && byId.GetValueOrDefault("2.1.7-work") is { Status: CatalogStatus.Manual } air)
+            return air with
+            {
+                Id = LegacyAirId, Unit = "1 точка", BasisText = "1 точка",
+                DisplayName = air.DisplayName + " (по точкам, версия 1.1.0)",
+                Note = "В этом расчёте время по МУ введено на одну точку."
+            };
+        return byId.GetValueOrDefault(id);
+    }
 
     public IReadOnlyList<CatalogItem> Search(string query, bool selectableOnly = false)
     {

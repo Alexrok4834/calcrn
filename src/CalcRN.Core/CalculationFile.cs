@@ -26,15 +26,24 @@ public static class CalculationFile
         var document = JsonSerializer.Deserialize<Document>(stream, Options);
         if (document is not { SchemaVersion: 1 })
             throw new InvalidDataException("Unsupported calculation format.");
+        var currentRevision = catalog.Version == "appendices-10-12-2026-12-15-r2";
+        var pointBasedPilot = currentRevision && document.CatalogVersion == "appendices-10-12-2026-12-15" &&
+            string.Equals(document.CatalogSha256, "2D3C1EE533C74CF7129C4475619463E0852F8C9235563E426A24B57446A1F560", StringComparison.OrdinalIgnoreCase);
         var previousPilot = document.CatalogVersion == "appendix-12-2026-11-29-r3" &&
             string.Equals(document.CatalogSha256, "0cc32467c94a90c43ef9b574c95239f18b5da23f0c0e22e250b4f66e6a5e3c8e", StringComparison.OrdinalIgnoreCase) &&
-            catalog.Version == "appendices-10-12-2026-12-15" &&
+            (currentRevision || catalog.Version == "appendices-10-12-2026-12-15") &&
             document.Rows.All(row => row is not null && row.Choice == RateChoice.Range &&
                 (row.ItemId is null || catalog.Find(row.ItemId) is { Appendix: 12, Status: CatalogStatus.Calculable }));
-        if (!previousPilot && (document.CatalogVersion != catalog.Version ||
+        if (!pointBasedPilot && !previousPilot && (document.CatalogVersion != catalog.Version ||
             !string.Equals(document.CatalogSha256, catalog.ContentSha256, StringComparison.OrdinalIgnoreCase)))
             throw new CatalogMismatchException();
         ValidateRows(document.Rows, catalog);
+        if (pointBasedPilot)
+        {
+            for (int i = 0; i < document.Rows.Length; i++)
+                if (document.Rows[i].ItemId == "2.1.7-work")
+                    document.Rows[i] = document.Rows[i] with { ItemId = WorkCatalog.LegacyAirId };
+        }
         return Array.AsReadOnly(document.Rows);
     }
 

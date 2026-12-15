@@ -13,7 +13,7 @@ def main():
     parser.add_argument("publish", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--wix", type=Path, required=True, help="WiX 3 binary directory")
-    parser.add_argument("--version", default="1.1.0")
+    parser.add_argument("--version", default="1.1.1")
     args = parser.parse_args()
     publish = args.publish.resolve()
     output = args.output.resolve()
