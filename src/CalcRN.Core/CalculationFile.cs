@@ -2,7 +2,11 @@ using System.Text.Json;
 
 namespace CalcRN.Core;
 
-public sealed record DraftRow(string? ItemId, string Query, string Quantity);
+public sealed record DraftRow(string? ItemId, string Query, string Quantity)
+{
+    public RateChoice Choice { get; init; }
+    public string CustomHours { get; init; } = "";
+}
 
 public static class CalculationFile
 {
@@ -22,8 +26,13 @@ public static class CalculationFile
         var document = JsonSerializer.Deserialize<Document>(stream, Options);
         if (document is not { SchemaVersion: 1 })
             throw new InvalidDataException("Unsupported calculation format.");
-        if (document.CatalogVersion != catalog.Version ||
-            !string.Equals(document.CatalogSha256, catalog.ContentSha256, StringComparison.OrdinalIgnoreCase))
+        var previousPilot = document.CatalogVersion == "appendix-12-2026-11-29-r3" &&
+            string.Equals(document.CatalogSha256, "0cc32467c94a90c43ef9b574c95239f18b5da23f0c0e22e250b4f66e6a5e3c8e", StringComparison.OrdinalIgnoreCase) &&
+            catalog.Version == "appendices-10-12-2026-12-15" &&
+            document.Rows.All(row => row is not null && row.Choice == RateChoice.Range &&
+                (row.ItemId is null || catalog.Find(row.ItemId) is { Appendix: 12, Status: CatalogStatus.Calculable }));
+        if (!previousPilot && (document.CatalogVersion != catalog.Version ||
+            !string.Equals(document.CatalogSha256, catalog.ContentSha256, StringComparison.OrdinalIgnoreCase)))
             throw new CatalogMismatchException();
         ValidateRows(document.Rows, catalog);
         return Array.AsReadOnly(document.Rows);
@@ -59,7 +68,11 @@ public static class CalculationFile
         {
             if (row is null || row.Query is null || row.Quantity is null)
                 throw new InvalidDataException("Invalid calculation row.");
-            if (row.ItemId is not null && !catalog.SelectableRates.ContainsKey(row.ItemId))
+            var item = row.ItemId is null ? null : catalog.Find(row.ItemId);
+            if (row.CustomHours is null || !Enum.IsDefined(row.Choice) ||
+                (row.Choice != RateChoice.Range && item?.HasRange != true))
+                throw new InvalidDataException("Invalid rate selection.");
+            if (row.ItemId is not null && item?.CanSelect != true)
                 throw new InvalidDataException("Unknown or unavailable work item.");
         }
     }

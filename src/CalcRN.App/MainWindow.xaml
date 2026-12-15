@@ -4,6 +4,7 @@
  Title="Калькулятор расчета нагрузки на специалиста" Language="ru-RU" Icon="CalcRN.ico"
  Width="1120" Height="680" MinWidth="680" MinHeight="400" Background="#F4F6F8">
  <Window.Resources>
+  <BooleanToVisibilityConverter x:Key="VisibleIfTrue"/>
   <Style TargetType="DataGrid">
    <Setter Property="AutoGenerateColumns" Value="False"/>
    <Setter Property="IsReadOnly" Value="True"/>
@@ -60,9 +61,22 @@
          <TextBox Padding="4" AutomationProperties.Name="Количество" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}"/>
         </DataTemplate></DataGridTemplateColumn.CellTemplate>
        </DataGridTemplateColumn>
-       <DataGridTemplateColumn Header="Норматив количества часов" Width="*" MinWidth="100">
+       <DataGridTemplateColumn Header="Норматив количества часов" Width="*" MinWidth="136">
         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-         <TextBlock Margin="4" Text="{Binding Selected.Hours}" ToolTip="{Binding Selected.Details}"/>
+         <StackPanel Margin="4" ToolTip="{Binding Selected.Details}">
+          <TextBlock Text="{Binding Selected.Hours}"/>
+          <ComboBox AutomationProperties.Name="Выбор норматива" SelectedIndex="{Binding ChoiceIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    Visibility="{Binding HasRange, Converter={StaticResource VisibleIfTrue}}">
+           <ComboBoxItem Content="Диапазон"/>
+           <ComboBoxItem Content="Минимум"/>
+           <ComboBoxItem Content="Максимум"/>
+           <ComboBoxItem Content="Свой вариант"/>
+          </ComboBox>
+          <StackPanel Visibility="{Binding ShowInput, Converter={StaticResource VisibleIfTrue}}">
+           <TextBlock Text="Часы на единицу" TextWrapping="Wrap"/>
+           <TextBox AutomationProperties.Name="Часы на единицу" Text="{Binding CustomHours, UpdateSourceTrigger=PropertyChanged}"/>
+          </StackPanel>
+         </StackPanel>
         </DataTemplate></DataGridTemplateColumn.CellTemplate>
        </DataGridTemplateColumn>
        <DataGridTemplateColumn Header="Количество часов, затраченное на работу" Width="1.4*" MinWidth="120">

@@ -28,7 +28,10 @@ public readonly record struct MinuteRange
     }
 }
 
-public sealed record WorkEntry(string? ItemId, string? QuantityText, bool HasUnconfirmedSelection = false);
+public enum RateChoice { Range, Minimum, Maximum, Custom }
+
+public sealed record WorkEntry(string? ItemId, string? QuantityText, bool HasUnconfirmedSelection = false,
+    RateChoice Choice = RateChoice.Range, string CustomHours = "");
 
 public enum WorkloadError
 {
@@ -36,25 +39,33 @@ public enum WorkloadError
     UnavailableItem,
     MissingQuantity,
     InvalidQuantity,
+    InvalidRate,
     Overflow
 }
 
-public sealed record EntryResult(MinuteRange? Minutes, WorkloadError? Error);
+public sealed record EntryResult(MinuteRange? Minutes, WorkloadError? Error, MinuteRange? Rate = null);
 
 public sealed record WorkloadResult(
     IReadOnlyList<EntryResult> Entries, MinuteRange? TotalMinutes, WorkloadError? TotalError);
 
 public static class WorkloadCalculator
 {
+    public static WorkloadResult Calculate(IEnumerable<DraftRow> drafts, WorkCatalog catalog)
+    {
+        var entries = drafts.Select(row => new WorkEntry(row.ItemId, row.Quantity,
+            row.ItemId is null && !string.IsNullOrWhiteSpace(row.Query), row.Choice, row.CustomHours));
+        return Calculate(entries, catalog.SelectableRates, catalog);
+    }
+
     public static WorkloadResult Calculate(
-        IEnumerable<WorkEntry> entries, IReadOnlyDictionary<string, MinuteRange> selectableRates)
+        IEnumerable<WorkEntry> entries, IReadOnlyDictionary<string, MinuteRange> selectableRates, WorkCatalog? catalog = null)
     {
         var results = new List<EntryResult>();
         MinuteRange total = default;
         WorkloadError? error = null;
         foreach (var entry in entries)
         {
-            var result = Evaluate(entry, selectableRates);
+            var result = Evaluate(entry, selectableRates, catalog);
             results.Add(result);
             error ??= result.Error;
             if (error is null && result.Minutes is { } minutes)
@@ -72,14 +83,28 @@ public static class WorkloadCalculator
         return new(results.AsReadOnly(), error is null ? total : null, error);
     }
 
-    private static EntryResult Evaluate(WorkEntry entry, IReadOnlyDictionary<string, MinuteRange> rates)
+    private static EntryResult Evaluate(WorkEntry entry, IReadOnlyDictionary<string, MinuteRange> rates, WorkCatalog? catalog)
     {
         if (entry.HasUnconfirmedSelection) return new(null, WorkloadError.MissingItem);
         var quantityText = entry.QuantityText?.Trim();
         if (string.IsNullOrEmpty(entry.ItemId))
             return new(null, string.IsNullOrEmpty(quantityText) ? null : WorkloadError.MissingItem);
-        if (!rates.TryGetValue(entry.ItemId, out var rate))
+        var manual = catalog?.Find(entry.ItemId)?.Status == CatalogStatus.Manual;
+        if (!rates.TryGetValue(entry.ItemId, out var rate) && !manual)
             return new(null, WorkloadError.UnavailableItem);
+        if (manual || entry.Choice == RateChoice.Custom)
+        {
+            var text = entry.CustomHours.Trim().Replace(',', '.');
+            if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var hours)
+                || hours <= 0 || hours > decimal.MaxValue / 60m || hours.Scale > 12)
+                return new(null, WorkloadError.InvalidRate);
+            var minutes = hours * 60m;
+            if (!manual && (rate.Minimum == rate.Maximum || minutes < rate.Minimum || minutes > rate.Maximum))
+                return new(null, WorkloadError.InvalidRate);
+            rate = new(minutes, minutes);
+        }
+        else if (entry.Choice == RateChoice.Minimum) rate = new(rate.Minimum, rate.Minimum);
+        else if (entry.Choice == RateChoice.Maximum) rate = new(rate.Maximum, rate.Maximum);
         if (string.IsNullOrEmpty(quantityText))
             return new(null, WorkloadError.MissingQuantity);
         if (!quantityText.All(char.IsAsciiDigit))
@@ -89,7 +114,7 @@ public static class WorkloadCalculator
 
         try
         {
-            return new(new MinuteRange(MultiplyMinutes(rate.Minimum, quantity), MultiplyMinutes(rate.Maximum, quantity)), null);
+            return new(new MinuteRange(MultiplyMinutes(rate.Minimum, quantity), MultiplyMinutes(rate.Maximum, quantity)), null, rate);
         }
         catch (OverflowException)
         {

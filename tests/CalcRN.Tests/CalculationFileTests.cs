@@ -24,6 +24,48 @@ public class CalculationFileTests
     }
 
     [TestMethod]
+    public void MixedAppendicesAndRatesSurviveSaving()
+    {
+        var data = Fixture();
+        var items = data["items"]!.AsArray();
+        var manual = items[0]!;
+        manual["status"] = "manual";
+        manual["sourceCode"] = "2.1.7";
+        manual["normMinMinutes"] = manual["normMaxMinutes"] = null;
+        var range = items[1]!;
+        range["appendix"] = 10;
+        range["sourcePages"] = new JsonArray(52);
+        range["normMaxMinutes"] = 60;
+        var inspection = range.DeepClone();
+        inspection["id"] = "inspection";
+        inspection["appendix"] = 11;
+        inspection["sourcePages"] = new JsonArray(53);
+        items.Add(inspection);
+        var mixed = Load(data);
+        DraftRow[] rows = [
+            new("first", "", "2") { CustomHours = "0,25" },
+            new("second", "", "1") { Choice = RateChoice.Minimum },
+            new("second", "", "1") { Choice = RateChoice.Maximum },
+            new("inspection", "", "2") { Choice = RateChoice.Custom, CustomHours = "0,75" }
+        ];
+        CalculationFile.Write(Target, mixed, rows, false);
+        var loaded = CalculationFile.Read(Target, mixed);
+        CollectionAssert.AreEqual(rows, loaded.ToArray());
+        var report = CalculationReport.Create(mixed, loaded, out var error);
+        Assert.IsNull(error);
+        Assert.AreEqual(new MinuteRange(210, 210), report!.Total);
+        Assert.AreEqual(new MinuteRange(45, 45), report.Rows[3].Rate);
+        StringAssert.Contains(CalcRN.App.ReportLayout.SourceLine(report), "10, 11, 12");
+        foreach (var invalid in new[] { "", "0", "0,49", "1.01", "-1", "x" })
+        {
+            Assert.IsNull(CalculationReport.Create(mixed, [rows[3] with { CustomHours = invalid }], out error));
+            Assert.AreEqual(WorkloadError.InvalidRate, error);
+        }
+        Assert.IsNull(CalculationReport.Create(mixed, [rows[0] with { CustomHours = "" }], out error));
+        Assert.AreEqual(WorkloadError.InvalidRate, error);
+    }
+
+    [TestMethod]
     public void SavesDraftInOrderAndReplacesPreviousVersion()
     {
         CalculationFile.Write(Target, catalog, Entries, false);

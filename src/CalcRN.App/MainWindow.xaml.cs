@@ -44,9 +44,7 @@ public partial class MainWindow : Window
     private void Recalculate()
     {
         if (catalog is null) return;
-        var entries = rows.Select(row => new WorkEntry(
-            row.Selected?.Item.Id, row.Quantity, row.Selected is null && !string.IsNullOrWhiteSpace(row.Query)));
-        var result = WorkloadCalculator.Calculate(entries, catalog.SelectableRates);
+        var result = WorkloadCalculator.Calculate(Snapshot(), catalog);
         for (int i = 0; i < rows.Count; i++) rows[i].SetResult(result.Entries[i]);
         Total.Text = result.TotalMinutes?.FormatHours() ?? $"Неполный расчёт. {CalculationRow.ErrorText(result.TotalError)}";
     }

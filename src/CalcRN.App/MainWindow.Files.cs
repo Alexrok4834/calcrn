@@ -19,7 +19,7 @@ public partial class MainWindow
         "CalcRN", "last-calculation.json");
 
     private DraftRow[] Snapshot() => rows.Select(row =>
-        new DraftRow(row.Selected?.Item.Id, row.Query, row.Quantity)).ToArray();
+        new DraftRow(row.Selected?.Item.Id, row.Query, row.Quantity) { Choice = row.Choice, CustomHours = row.CustomHours }).ToArray();
 
     private bool CanReplace() => savedRows.SequenceEqual(Snapshot()) ||
         MessageBox.Show(this, "Продолжить без сохранения изменений в текущем расчёте?", "Несохранённые изменения",
@@ -87,7 +87,7 @@ public partial class MainWindow
             var replacement = document.Select(draft =>
             {
                 var item = draft.ItemId is null ? null : new CatalogDisplay(catalog!.Find(draft.ItemId)!);
-                return new CalculationRow(Recalculate, item, item?.Item.DisplayName ?? draft.Query, draft.Quantity);
+                return new CalculationRow(Recalculate, item, item?.Item.DisplayName ?? draft.Query, draft.Quantity, draft.Choice, draft.CustomHours);
             }).ToArray();
             if (!recovery && !CanReplace()) return;
             rows.Clear();

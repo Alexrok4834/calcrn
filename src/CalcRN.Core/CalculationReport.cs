@@ -10,9 +10,7 @@ public sealed record CalculationReport(CatalogSource Source, string CatalogVersi
 {
     public static CalculationReport? Create(WorkCatalog catalog, IReadOnlyList<DraftRow> drafts, out WorkloadError? error)
     {
-        var entries = drafts.Select(row => new WorkEntry(row.ItemId, row.Quantity,
-            row.ItemId is null && !string.IsNullOrWhiteSpace(row.Query)));
-        var result = WorkloadCalculator.Calculate(entries, catalog.SelectableRates);
+        var result = WorkloadCalculator.Calculate(drafts, catalog);
         error = result.TotalError;
         if (result.TotalMinutes is not { } total) return null;
 
@@ -23,7 +21,7 @@ public sealed record CalculationReport(CatalogSource Source, string CatalogVersi
             var draft = drafts[i];
             var item = catalog.Find(draft.ItemId!)!;
             rows.Add(new(item, decimal.Parse(draft.Quantity.Trim(), CultureInfo.InvariantCulture),
-                catalog.SelectableRates[item.Id], minutes));
+                result.Entries[i].Rate!.Value, minutes));
         }
         return new(catalog.Source, catalog.Version, rows.ToImmutable(), total);
     }

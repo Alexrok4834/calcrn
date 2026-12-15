@@ -11,7 +11,7 @@ public sealed record CatalogDisplay(CatalogItem Item)
     public string Unit => Item.Unit ?? "Не указана";
     public MinuteRange? Minutes => Item.NormMinMinutes is decimal min && Item.NormMaxMinutes is decimal max
         ? new MinuteRange(min, max) : null;
-    public string Hours => Minutes?.FormatHours() ?? "—";
+    public string Hours => Minutes?.FormatHours() ?? (Item.Status == CatalogStatus.Manual ? "По МУ" : "—");
     internal static string ExactMinutes(MinuteRange range)
     {
         var culture = CultureInfo.GetCultureInfo("ru-RU");
@@ -33,18 +33,48 @@ public sealed record CatalogDisplay(CatalogItem Item)
                 "В приказе не указано время на работу целиком.",
             CatalogStatus.Pending => "Условия расчёта требуют уточнения.",
             _ => null
-        }, $"Приложение 12, стр. {string.Join(", ", Item.SourcePages)}",
+        }, $"Приложение {Item.Appendix}, стр. {string.Join(", ", Item.SourcePages)}",
         $"База количества: {Item.BasisText ?? "не указана"}",
         $"Исходное время: {Item.SourceValueText ?? "не указано"} {Item.SourceTimeUnit}",
         Minutes is { } rate ? ExactMinutes(rate) : null, ReportLayout.BreakdownDetails(Item), Item.Note
     }.Where(value => !string.IsNullOrWhiteSpace(value)).Concat(Item.Footnotes.Select(ReportLayout.FootnoteText)));
 }
 
-public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection = null, string initialQuery = "", string initialQuantity = "") : INotifyPropertyChanged
+public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection = null, string initialQuery = "", string initialQuantity = "",
+    RateChoice initialChoice = RateChoice.Range, string initialHours = "") : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     public CatalogDisplay? Selected { get; private set; } = selection;
     public string Query { get; private set; } = initialQuery;
+    public bool HasRange => Selected?.Item.HasRange == true;
+    public bool IsManual => Selected?.Item.Status == CatalogStatus.Manual;
+    public bool ShowInput => IsManual || Choice == RateChoice.Custom;
+    private RateChoice choice = initialChoice;
+    public int ChoiceIndex { get => (int)Choice; set => Choice = (RateChoice)value; }
+    public RateChoice Choice
+    {
+        get => choice;
+        set
+        {
+            if (choice == value || !HasRange || !Enum.IsDefined(value)) return;
+            choice = value;
+            PropertyChanged?.Invoke(this, new(nameof(ShowInput)));
+            recalculate();
+        }
+    }
+
+    private string customHours = initialHours;
+    public string CustomHours
+    {
+        get => customHours;
+        set
+        {
+            if (customHours == value) return;
+            customHours = value;
+            recalculate();
+        }
+    }
+
     private string quantity = initialQuantity;
     public string Quantity
     {
@@ -57,11 +87,16 @@ public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection
         }
     }
 
-    public void Edit(string query, CatalogDisplay? selected)
+    public void Edit(string query, CatalogDisplay? selected, RateChoice mode = RateChoice.Range, string hours = "")
     {
+        if (selected?.Item.Id != Selected?.Item.Id)
+        {
+            choice = mode;
+            customHours = hours;
+        }
         Query = query;
         Selected = selected;
-        PropertyChanged?.Invoke(this, new(nameof(Selected)));
+        PropertyChanged?.Invoke(this, new(null));
         recalculate();
     }
 
@@ -81,6 +116,7 @@ public sealed class CalculationRow(Action recalculate, CatalogDisplay? selection
         WorkloadError.MissingItem or WorkloadError.UnavailableItem => "Выберите работу из списка",
         WorkloadError.MissingQuantity => "Введите количество",
         WorkloadError.InvalidQuantity => "Требуется целое неотрицательное число",
+        WorkloadError.InvalidRate => "Введите часы в пределах норматива",
         WorkloadError.Overflow => "Значение слишком велико",
         _ => ""
     };

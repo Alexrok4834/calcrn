@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace CalcRN.Core;
 
-public enum CatalogStatus { Calculable, Pending, Reference, Excluded }
+public enum CatalogStatus { Calculable, Pending, Reference, Excluded, Manual }
 public enum CatalogRole { Work, Preparation, Standalone }
 
 public sealed record SourceFootnote(string Marker, string Text, int Page);
@@ -28,6 +28,11 @@ public sealed record CatalogItem(
     string? SourceValueText, string SourceTimeUnit, decimal? NormMinMinutes,
     decimal? NormMaxMinutes, CatalogRole Role, string? GroupId, CatalogStatus Status, string? Note)
 {
+    public int Appendix { get; init; } = 12;
+    [JsonIgnore]
+    public bool CanSelect => Status is CatalogStatus.Calculable or CatalogStatus.Manual;
+    [JsonIgnore]
+    public bool HasRange => NormMinMinutes != NormMaxMinutes;
     public TimeBreakdown? Breakdown { get; init; }
     [JsonIgnore]
     public ImmutableArray<SourceFootnote> Footnotes { get; internal init; } = [];
@@ -95,13 +100,23 @@ public sealed class WorkCatalog
                 !item.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') ||
                 !ids.Add(item.Id) || string.IsNullOrWhiteSpace(item.DisplayName) ||
                 string.IsNullOrWhiteSpace(item.SourceName) || string.IsNullOrWhiteSpace(item.SectionPath) ||
-                item.SourcePages.IsDefaultOrEmpty || item.SourcePages.Any(page => page < 54 || page > 104))
+                item.SourcePages.IsDefaultOrEmpty || item.SourcePages.Any(page => item.Appendix switch
+                {
+                    10 => page is not (51 or 52),
+                    11 => page != 53,
+                    12 => page is < 54 or > 104,
+                    _ => true
+                }))
                 throw new InvalidDataException("Invalid catalog item identity or source.");
 
             if (item.NormMinMinutes.HasValue != item.NormMaxMinutes.HasValue ||
                 item.NormMinMinutes < 0 || item.NormMaxMinutes < item.NormMinMinutes)
                 throw new InvalidDataException("Invalid catalog time range.");
 
+            if (item.Status == CatalogStatus.Manual &&
+                (item.Appendix != 12 || item.SourceCode != "2.1.7" || item.NormMinMinutes.HasValue ||
+                 string.IsNullOrWhiteSpace(item.Unit) || string.IsNullOrWhiteSpace(item.BasisText)))
+                throw new InvalidDataException("Invalid manual rate.");
             if (item.Status == CatalogStatus.Calculable &&
                 (item.NormMinMinutes is null || string.IsNullOrWhiteSpace(item.Unit) ||
                  string.IsNullOrWhiteSpace(item.BasisText)))
@@ -177,14 +192,21 @@ public sealed class WorkCatalog
         static string Normalize(string text) => text.ToLowerInvariant().Replace('ё', 'е');
         var normalized = Normalize(query.Trim());
         var words = normalized.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var matches = Items.Where(item => !selectableOnly || item.Status == CatalogStatus.Calculable)
+        int? appendix = null;
+        if (words.Length >= 2 && words[0] == "приложение" && words[1] is "10" or "11" or "12")
+        {
+            appendix = int.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture);
+            words = words[2..];
+        }
+        var matches = Items.Where(item => appendix is null || item.Appendix == appendix)
+            .Where(item => !selectableOnly || item.CanSelect)
             .Select(item => new
             {
                 Item = item,
                 Name = Normalize(item.DisplayName),
                 Code = Normalize(item.SourceCode),
                 Text = Normalize(string.Join(' ', item.SourceCode, item.DisplayName, item.SourceName,
-                    item.SectionPath, item.Variant))
+                    item.SectionPath, item.Variant, $"Приложение {item.Appendix}"))
             })
             .Where(match => words.All(word => match.Text.Contains(word, StringComparison.Ordinal)))
             .OrderByDescending(match => match.Code == normalized || match.Name == normalized)

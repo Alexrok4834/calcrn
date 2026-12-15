@@ -8,6 +8,8 @@ public partial class WorkPicker : UserControl
 {
     private bool updating;
     private CatalogDisplay? original;
+    private Core.RateChoice originalChoice;
+    private string originalHours = "";
     private string originalQuery = "";
 
     public WorkPicker() => InitializeComponent();
@@ -31,6 +33,8 @@ public partial class WorkPicker : UserControl
         if (DataContext is not CalculationRow row) return;
         original = row.Selected;
         originalQuery = row.Query;
+        originalChoice = row.Choice;
+        originalHours = row.CustomHours;
     }
 
     private void ShowChoices(string query)
@@ -62,6 +66,8 @@ public partial class WorkPicker : UserControl
         SetText(row.Query);
         original = item;
         originalQuery = row.Query;
+        originalChoice = row.Choice;
+        originalHours = row.CustomHours;
         Choices.IsOpen = false;
     }
 
@@ -91,7 +97,7 @@ public partial class WorkPicker : UserControl
         }
         else if (e.Key == Key.Escape && DataContext is CalculationRow row)
         {
-            row.Edit(originalQuery, original);
+            row.Edit(originalQuery, original, originalChoice, originalHours);
             SetText(originalQuery);
             Choices.IsOpen = false;
             e.Handled = true;

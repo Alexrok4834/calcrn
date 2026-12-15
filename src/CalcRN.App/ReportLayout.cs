@@ -9,8 +9,17 @@ internal static class ReportLayout
         "Количество", "Норматив количества часов", "Количество часов, затраченное на работу"];
     public const string TotalLabel = "Общее количество часов нагрузки";
 
-    public static string SourceLine(CalculationReport report) =>
-        $"Приказ № {report.Source.OrderNumber} от {report.Source.Date}, приложение {report.Source.Appendix}. Версия справочника: {report.CatalogVersion}";
+    public static string SourceLine(CalculationReport report)
+    {
+        var numbers = report.Rows.Select(row => row.Item.Appendix).Distinct().Order().ToArray();
+        var label = numbers.Length switch
+        {
+            0 => $"приложение {report.Source.Appendix}",
+            1 => $"приложение {numbers[0]}",
+            _ => $"приложения {string.Join(", ", numbers)}"
+        };
+        return $"Приказ № {report.Source.OrderNumber} от {report.Source.Date}, {label}. Версия справочника: {report.CatalogVersion}";
+    }
 
     internal static string? BreakdownDetails(CatalogItem item)
     {
